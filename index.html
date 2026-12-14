@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мой тренер</title>
 <meta name="theme-color" content="#0F0F0E">
+<script>
+window.__errs=[];
+function __showErr(m){try{window.__errs.push(m);var b=document.getElementById("errbox");if(!b){b=document.createElement("div");b.id="errbox";b.style.cssText="position:fixed;left:8px;right:8px;top:calc(8px + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));z-index:99;background:#5a1d14;color:#fff;font:12px/1.4 monospace;padding:10px;white-space:pre-wrap;max-height:40vh;overflow:auto";document.documentElement.appendChild(b)}b.textContent="Ошибка (пришли скриншот):\n"+window.__errs.slice(-3).join("\n")}catch(e){}}
+window.addEventListener("error",function(e){__showErr((e.message||"error")+" @"+(e.lineno||"?")+":"+(e.colno||"?"))});
+window.addEventListener("unhandledrejection",function(e){__showErr("promise: "+(e.reason&&(e.reason.message||e.reason)))});
+</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="program.js?v=ce199d16"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -470,7 +476,7 @@ function render(){
   let h="";
   if(S.toast)h+='<div class="toast '+(S.toast.k==="err"?"err":"")+'" role="status">'+esc(S.toast.t)+'</div>';
   if(!store.cloud&&S.conn==="ok"&&S.view==="home")h+='<p class="banner"><b>Не в Telegram</b>Открой приложение через бота — тогда записи будут в облаке и не потеряются.</p>';
-  h+=VIEWS[S.view]();
+  try{h+=VIEWS[S.view]()}catch(e){h+='<p class="banner"><b>Ошибка экрана</b>'+esc(e&&e.message)+'</p>';__showErr("render "+S.view+": "+(e&&e.message))}
   $("#view").innerHTML=h;
 }
 function goBack(){location.hash=S.backTo||PUSHED[S.view]||"home";window.scrollTo(0,0)}
@@ -500,7 +506,8 @@ function weekStrip(act){
     const sel=act==="sel"&&d===S.sel;
     h+='<button type="button" class="ws '+st+(sel?" sel":"")+'" data-act="'+act+'" data-d="'+d+'"'+(act==="sel"?' aria-pressed="'+sel+'"':"")+' aria-label="'+WD[i]+' '+dt(d).getDate()+': '+(dn.length?"выполнено":g?esc(g.name):"отдых")+'"><span class="ws-n">'+WD[i]+'</span><i></i><span class="ws-t">'+t+'</span></button>'});
   return h+'</section>'}
-function statusFoot(){const m={loading:["","Загрузка"],ok:["ok",store.cloud?"Облако Telegram":"Только этот браузер"],slow:["bad","Нет связи с хранилищем"],err:["bad","Ошибка синхронизации"],off:["bad","Хранилище недоступно"]}[S.conn]||["",""];return'<p class="foot"><i class="'+m[0]+'"></i>'+esc(m[1])+'</p>'}
+const BUILD="v4 · 15.12";
+function statusFoot(){const m={loading:["","Загрузка"],ok:["ok",store.cloud?"Облако Telegram":"Только этот браузер"],slow:["bad","Нет связи с хранилищем"],err:["bad","Ошибка синхронизации"],off:["bad","Хранилище недоступно"]}[S.conn]||["",""];return'<p class="foot"><i class="'+m[0]+'"></i>'+esc(m[1])+' · '+BUILD+(TG?' · TG '+esc(TG.version||"")+' '+esc(TG.platform||""):"")+'</p>'}
 function accentOf(day){return String((day&&day.short)||"").replace(/^акцент\s*/i,"")}
 
 /* ---------- home ---------- */
