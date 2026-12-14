@@ -495,7 +495,7 @@ function hhmm(d){d=d||new Date();return String(d.getHours()).padStart(2,"0")+":"
 function nowInfo(){const d=new Date(),H=d.getHours();const slot=H<11?0:H<16?1:H<19?2:H<22?3:4;return{H,M:d.getMinutes(),slot,time:hhmm(d),meal:MEALS[slot]}}
 function liveDot(){return'<span class="ld" aria-hidden="true"></span>'}
 function pulse(x,y,r){r=r||5;x=x.toFixed(1);y=y.toFixed(1);return'<circle class="pg" cx="'+x+'" cy="'+y+'" r="'+(r*1.8)+'"/><circle class="pr" cx="'+x+'" cy="'+y+'" r="'+r+'"/><circle class="pr late" cx="'+x+'" cy="'+y+'" r="'+r+'"/><circle class="pc" cx="'+x+'" cy="'+y+'" r="'+r+'"/>'}
-function head(title,kicker,right,back){return'<header class="sh">'+(back?'<button type="button" class="back" data-act="back" aria-label="Назад">'+IC_BACK+'</button>':"")+'<div class="sh-t">'+(kicker?'<span class="k">'+kicker+'</span>':"")+'<h1>'+title+'</h1></div>'+(right||"")+'</header>'}
+function scrHead(title,kicker,right,back){return'<header class="sh">'+(back?'<button type="button" class="back" data-act="back" aria-label="Назад">'+IC_BACK+'</button>':"")+'<div class="sh-t">'+(kicker?'<span class="k">'+kicker+'</span>':"")+'<h1>'+title+'</h1></div>'+(right||"")+'</header>'}
 function fbLabel(id){const i=days().findIndex(x=>x.id===id);return i>=0?"FB "+(i+1):"—"}
 function weekStrip(act){
   const wk=weekDates(),td=today();let h='<section class="wstrip" aria-label="Расписание недели">';
@@ -506,7 +506,7 @@ function weekStrip(act){
     const sel=act==="sel"&&d===S.sel;
     h+='<button type="button" class="ws '+st+(sel?" sel":"")+'" data-act="'+act+'" data-d="'+d+'"'+(act==="sel"?' aria-pressed="'+sel+'"':"")+' aria-label="'+WD[i]+' '+dt(d).getDate()+': '+(dn.length?"выполнено":g?esc(g.name):"отдых")+'"><span class="ws-n">'+WD[i]+'</span><i></i><span class="ws-t">'+t+'</span></button>'});
   return h+'</section>'}
-const BUILD="v4 · 15.12";
+const BUILD="v5 · 16.12";
 function statusFoot(){const m={loading:["","Загрузка"],ok:["ok",store.cloud?"Облако Telegram":"Только этот браузер"],slow:["bad","Нет связи с хранилищем"],err:["bad","Ошибка синхронизации"],off:["bad","Хранилище недоступно"]}[S.conn]||["",""];return'<p class="foot"><i class="'+m[0]+'"></i>'+esc(m[1])+' · '+BUILD+(TG?' · TG '+esc(TG.version||"")+' '+esc(TG.platform||""):"")+'</p>'}
 function accentOf(day){return String((day&&day.short)||"").replace(/^акцент\s*/i,"")}
 
@@ -555,8 +555,8 @@ function spark(vals){
 /* ---------- workout ---------- */
 function setsLine(sets){return sets.map(s=>(num(s.w)>0?kg(num(s.w))+"×":"")+num(s.r)).join(" · ")}
 function vToday(){
-  if(!S.program||!days().length)return head("Зал")+waiting("программу");
-  if(!S.got.workouts)return head("Зал")+waiting("историю тренировок");
+  if(!S.program||!days().length)return scrHead("Зал")+waiting("программу");
+  if(!S.got.workouts)return scrHead("Зал")+waiting("историю тренировок");
   const wk=weekDates(),td=today();
   if(!S.sel||!wk.includes(S.sel))S.sel=td;
   const sel=S.sel,dn=doneOn(sel),plan=planFor(sel);
@@ -565,7 +565,7 @@ function vToday(){
   let h="";
   if(dn.length&&!S.override){
     S.dayId=null;
-    h+=head("Зал",esc(when),planLink)+weekStrip("sel");
+    h+=scrHead("Зал",esc(when),planLink)+weekStrip("sel");
     for(const w of dn){
       h+='<section class="ex"><div class="ex-h"><span class="code">'+esc(fbLabel(w.dayId))+'</span><h3>'+esc(w.dayName||"Тренировка")+' ✓</h3></div><p class="ex-m">Сделано · '+kg(num(w.volume)/1000)+' т'+(w.durationMin?" · "+num(w.durationMin)+" мин":"")+'</p><div>';
       for(const e of w.exercises||[])h+='<div class="li"><span>'+esc(e.name)+'</span><span class="last">'+setsLine(e.sets)+'</span></div>';
@@ -578,7 +578,7 @@ function vToday(){
   if(!id){
     S.dayId=null;
     const nx=wk.concat(wk.map(d=>{const x=dt(d);x.setDate(x.getDate()+7);return iso(x)})).find(d=>d>sel&&planFor(d));
-    h+=head("Зал",esc(when),planLink)+weekStrip("sel");
+    h+=scrHead("Зал",esc(when),planLink)+weekStrip("sel");
     h+='<section class="rest"><span class="k">День отдыха</span><p class="big">Rest day</p><p>Мышцы растут, пока ты восстанавливаешься. Сегодня 8–10 тысяч шагов, белок '+TGT.p+' г, сон 7+ часов.</p>'+(nx?'<p class="k">Дальше: <b>'+esc(fbLabel(planFor(nx)))+' · '+esc(accentOf(getDay(planFor(nx))))+'</b> · '+esc(fmtDate(nx))+'</p>':"")+'</section>';
     h+='<p class="sec-title">Всё равно потренироваться</p><div class="pick">'+days().map((x,i)=>'<button type="button" class="pk" data-act="day" data-id="'+esc(x.id)+'"><b>FB '+(i+1)+'</b><span>'+esc(x.short||x.name)+'</span></button>').join("")+'</div>';
     return h;
@@ -589,7 +589,7 @@ function vToday(){
   for(const ex of day.exercises){const a=d.sets[ex.id];total+=a.length;done+=a.filter(s=>s.done).length}
   const el=d.startedAt?Math.max(0,Math.floor((Date.now()-d.startedAt)/60000)):null;
   const kick=(el!=null?liveDot():"")+'<span>'+(el!=null?'<b>'+el+' мин</b> · ':"")+done+' / '+total+' подходов · акцент '+esc(accentOf(day))+'</span>';
-  h+=head("Full body "+esc(fbLabel(id).replace("FB ","")),kick,done&&!S.saving?'<button type="button" class="btn-o" data-act="finish">ГОТОВО</button>':planLink);
+  h+=scrHead("Full body "+esc(fbLabel(id).replace("FB ","")),kick,done&&!S.saving?'<button type="button" class="btn-o" data-act="finish">ГОТОВО</button>':planLink);
   const nSeg=Math.min(total,40),onSeg=total?Math.round(done/total*nSeg):0;
   h+='<div class="segs" role="img" aria-label="Сделано '+done+' подходов из '+total+'">'+Array.from({length:nSeg},(_,i)=>'<span'+(i<onSeg?' class="on"':"")+'></span>').join("")+'</div>';
   h+=weekStrip("sel");
@@ -660,7 +660,7 @@ function ruler(eaten){
 function vFood(){
   const td=today(),t=dayTotals(td),list=dayFood(td),ni=nowInfo();
   const left=TGT.kcal-Math.round(t.k),leftP=Math.max(0,Math.round(TGT.p-t.p));
-  let h=head("Питание",esc(dt(td).toLocaleDateString("ru-RU",{day:"numeric",month:"long"})).toUpperCase()+" · "+ni.time);
+  let h=scrHead("Питание",esc(dt(td).toLocaleDateString("ru-RU",{day:"numeric",month:"long"})).toUpperCase()+" · "+ni.time);
   h+='<div class="ro"><div class="ro-l"><span>КАЛОРИИ</span>'+(left>=0?'<span class="acc">ОСТАЛОСЬ '+left+'</span>':'<span class="bad">ПЕРЕБОР '+(-left)+'</span>')+'</div><div class="ro-v"><b>'+Math.round(t.k)+'</b><span>/ '+TGT.kcal+' ккал</span></div>'+ruler(t.k)+'</div>';
   const mac=[["Белок",t.p,TGT.p,"var(--pro)"],["Жиры",t.f,TGT.f,"var(--fat)"],["Углеводы",t.c,TGT.c,"var(--carb)"]];
   h+='<div class="strip">'+mac.map(m=>'<div><span class="n">'+m[0]+'</span><span class="v"><b>'+Math.round(m[1])+'</b> / '+m[2]+' г</span><span class="bar"><i style="width:'+Math.min(100,Math.round(m[1]/m[2]*100))+'%;background:'+m[3]+'"></i></span></div>').join("")+'</div>';
@@ -676,7 +676,7 @@ function vFood(){
 function vCoach(){
   const td=today(),t=dayTotals(td),ni=nowInfo();
   const left=Math.max(0,TGT.kcal-Math.round(t.k)),leftP=Math.max(0,Math.round(TGT.p-t.p));
-  let h=head("Тренер",liveDot()+'<span style="color:var(--accent)">Сейчас '+ni.time+' · '+esc(ni.meal)+'</span>','<button type="button" class="btn-s" data-act="go" data-v="menu">МЕНЮ ДНЯ →</button>',true);
+  let h=scrHead("Тренер",liveDot()+'<span style="color:var(--accent)">Сейчас '+ni.time+' · '+esc(ni.meal)+'</span>','<button type="button" class="btn-s" data-act="go" data-v="menu">МЕНЮ ДНЯ →</button>',true);
   h+='<div class="feed">';
   const tip=["Начни день с белка, остальное доберёшь за обед.","Обед — главный приём пищи: белок и углеводы.","Перекус лучше белковый, без лишних калорий.","Вечером белок обязательно, углеводы по остатку калорий.","Поздно для тяжёлой еды: только медленный белок."][ni.slot];
   if(!aiEnabled())h+='<p class="empty">ИИ работает в Telegram-версии приложения.</p>';
@@ -699,7 +699,7 @@ function vCoach(){
 const MENU_H=[8,13,17,20,22];
 function vMenu(){
   const P=S.program||{},M=Array.isArray(P.menu)?P.menu:[],ni=nowInfo(),cur=ni.H+ni.M/60;
-  let h=head("Меню на день","Собрал тренер · цель "+TGT.kcal+" ккал / Б "+TGT.p,"",true);
+  let h=scrHead("Меню на день","Собрал тренер · цель "+TGT.kcal+" ккал / Б "+TGT.p,"",true);
   if(!M.length)return h+'<p class="empty">Меню пока не задано.</p>';
   const tk=M.reduce((a,m)=>a+num(m.kcal),0),tp=M.reduce((a,m)=>a+num(m.p),0);
   h+='<div class="strip two"><div><span class="n">Калории</span><span class="v"><b style="color:var(--accent)">'+tk+'</b> ккал</span></div><div><span class="n">Белок</span><span class="v"><b>'+tp+'</b> г</span></div></div>';
@@ -716,7 +716,7 @@ function vMenu(){
 /* ---------- progress ---------- */
 function vStats(){
   const f=curPhase();
-  let h=head("Прогресс",(curWeek()>0?"Неделя "+curWeek():"")+(f?" · "+esc(f.title):""));
+  let h=scrHead("Прогресс",(curWeek()>0?"Неделя "+curWeek():"")+(f?" · "+esc(f.title):""));
   if(!S.got.workouts)return h+waiting("статистику");
   const W=S.workouts,td=today(),thisMon=mondayOf(td);
   const WA=W.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:num(a.ts)-num(b.ts));
@@ -772,7 +772,7 @@ function vStats(){
 function vHistory(inner){
   if(!S.got.workouts)return waiting("тренировки");
   const W=S.workouts;
-  let h=inner?'<p class="sec-title">Журнал</p><div>':head("Журнал","Все сохранённые тренировки","",true)+'<div>';
+  let h=inner?'<p class="sec-title">Журнал</p><div>':scrHead("Журнал","Все сохранённые тренировки","",true)+'<div>';
   if(!W.length)h+='<p class="empty" style="padding-top:12px">Тренировок пока нет. Начни во вкладке «Зал».</p>';
   for(const w of W){
     h+='<details class="hist" data-id="'+esc(w.id)+'"'+(S.open[w.id]?" open":"")+'><summary><b>'+esc(w.dayName||"Тренировка")+'</b><span>'+esc(fmtDate(w.date))+' · '+kg(num(w.volume)/1000)+' т'+(w.durationMin?" · "+num(w.durationMin)+" мин":"")+'</span></summary><div class="hbody">';
@@ -834,7 +834,7 @@ function deltaTxt(a,b,unit,lowerBetter){if(a==null||b==null||a===b)return"";cons
 function vBody(){
   if(!S.got.body)return waiting("замеры");
   const f=S.bodyForm,B=S.body;
-  let h=head("Тело","Вес и талия","",true)+'<p class="sub">Вес утром натощак 2–3 раза в неделю, талия на уровне пупка раз в неделю. Смотри на тренд за 2–3 недели, не на отдельный день.</p>';
+  let h=scrHead("Тело","Вес и талия","",true)+'<p class="sub">Вес утром натощак 2–3 раза в неделю, талия на уровне пупка раз в неделю. Смотри на тренд за 2–3 недели, не на отдельный день.</p>';
   h+='<form class="card form" id="bform"><label for="bdate" class="full">Дата<input id="bdate" type="date" value="'+esc(f.date||today())+'"></label>'+
     '<label for="bw">Вес, кг<input id="bw" inputmode="decimal" placeholder="напр. 78,4" value="'+esc(f.weight||"")+'"></label>'+
     '<label for="bwaist">Талия, см<input id="bwaist" inputmode="decimal" placeholder="напр. 84" value="'+esc(f.waist||"")+'"></label>'+
@@ -855,7 +855,7 @@ function vBody(){
 function vProgram(){
   const P=S.program;
   if(!P)return waiting("программу");
-  let h=head("План",esc(P.title||"Программа"),"",true)+(P.schedule?'<p class="sub">'+esc(P.schedule)+'</p>':"");
+  let h=scrHead("План",esc(P.title||"Программа"),"",true)+(P.schedule?'<p class="sub">'+esc(P.schedule)+'</p>':"");
   if(P.week){h+='<p class="sec-title">Расписание</p><div class="card"><table>';for(let i=1;i<=7;i++){const g=getDay(P.week[String(i)]);h+='<tr><td class="wk">'+WD[i-1]+'</td><td>'+(g?'<b>'+esc(g.name)+'</b><small>'+esc(g.focus||"")+'</small>':'<span class="note">Отдых · шаги</span>')+'</td><td class="r">'+(g?"~"+estMin(g)+" мин":"")+'</td></tr>'}h+='</table></div>'}
   h+=phaseBanner();
   if(Array.isArray(P.phases)&&P.phases.length){const cw=curWeek();h+='<p class="sec-title">Блоки</p><div class="card"><table>'+P.phases.map(f=>{const on=cw>=f.from&&cw<=f.to;return'<tr><td class="wk" style="width:64px'+(on?';color:var(--accent)':'')+'">'+(f.from===f.to?f.from:f.from+'–'+f.to)+'</td><td><b>'+esc(f.title)+(on?' · сейчас':'')+'</b><small>'+esc(f.text)+'</small></td></tr>'}).join("")+'</table></div>'}
