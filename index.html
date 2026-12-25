@@ -515,7 +515,7 @@ function weekStrip(act){
     const sel=act==="sel"&&d===S.sel;
     h+='<button type="button" class="ws '+st+(sel?" sel":"")+'" data-act="'+act+'" data-d="'+d+'"'+(act==="sel"?' aria-pressed="'+sel+'"':"")+' aria-label="'+WD[i]+' '+dt(d).getDate()+': '+(dn.length?"выполнено":g?esc(g.name):"отдых")+'"><span class="ws-n">'+WD[i]+'</span><i></i><span class="ws-t">'+t+'</span></button>'});
   return h+'</section>'}
-const BUILD="v6 · 25.12";
+const BUILD="v7 · 25.12";
 function statusFoot(){const m={loading:["","Загрузка"],ok:["ok",store.cloud?"Облако Telegram":"Только этот браузер"],slow:["bad","Нет связи с хранилищем"],err:["bad","Ошибка синхронизации"],off:["bad","Хранилище недоступно"]}[S.conn]||["",""];return'<p class="foot"><i class="'+m[0]+'"></i>'+esc(m[1])+' · '+BUILD+(TG?' · TG '+esc(TG.version||"")+' '+esc(TG.platform||""):"")+'</p>'}
 function accentOf(day){return String((day&&day.short)||"").replace(/^акцент\s*/i,"")}
 
@@ -635,6 +635,7 @@ function vToday(){
   });
   h+='<label for="wnote">Заметка к тренировке<textarea id="wnote" placeholder="Самочувствие, сон, что болело">'+esc(d.note)+'</textarea></label>';
   h+='<button type="button" class="primary" data-act="finish"'+(S.saving||!S.db?" disabled":"")+'>'+(S.saving?"Сохраняю…":"Завершить тренировку")+'</button><p class="note">'+(S.draftErr?'Черновик не сохранился в облако: проверь интернет.':(store.cloud?'Отметки подходов сохраняются в облако Telegram автоматически.':'Открыто не в Telegram: записи хранятся только в этом браузере.')+' В журнал тренировка попадает после кнопки «Завершить».')+'</p>';
+  if(TG&&TG.initData)h+='<button type="button" class="small-btn" data-act="push-toggle" aria-pressed="'+pushOn()+'">'+(pushOn()?'🔔 Пуш после отдыха: вкл':'🔕 Пуш после отдыха: выкл')+'</button>';
   if(S.override)h+='<button type="button" class="small-btn" data-act="unoverride">Вернуться к плану</button>';
   if(!pristine(d))h+=S.confirm==="reset"?'<div class="row"><span class="note">Очистить все отметки этого дня?</span><span><button type="button" class="small-btn danger" data-act="reset-yes">Очистить</button><button type="button" class="small-btn" data-act="cancel">Нет</button></span></div>':'<button type="button" class="small-btn" data-act="reset">Начать заново</button>';
   return h;
@@ -898,15 +899,28 @@ window.addEventListener("hashchange",route);
 setInterval(()=>{if(document.hidden)return;if(["home","coach","menu","food","today"].includes(S.view))soft()},30000);
 /* ---------- rest timer ---------- */
 let T=null,tInt=null;
-function startTimer(sec,label){if(!sec)return;T={end:Date.now()+sec*1000,dur:sec*1000,label,buzz:false};clearInterval(tInt);tInt=setInterval(tick,250);tick()}
-function stopTimer(){T=null;clearInterval(tInt);$("#timer").hidden=true;document.body.classList.remove("timer-on")}
+/* ---------- push after rest (bot message via worker) ---------- */
+const PUSH_REST=["⏱ Отдых всё! Дальше: {ex} 💪","🔥 Пора! {ex} ждёт тебя","🏋️ Подход: {ex}. Погнали!","⚡️ Время вышло — встаём на {ex}","💥 Хватит сидеть: {ex}!","🎯 Следующий: {ex}. Чисто и с запасом 1–2 повтора","🚀 {ex} — поехали, грудь сама не вырастет","🦾 Восстановился? {ex}, вперёд","⏰ Дзынь! {ex}","😤 Соберись: {ex}, ещё один хороший подход","🐺 Отдохнул — и хватит. {ex}","🌶 Горячо продолжаем: {ex}"];
+const PUSH_IDLE=["😴 Ты завис? {ex} всё ещё ждёт","👀 Пауза затянулась — возвращайся к {ex}","🧊 Мышцы остывают! {ex}, не забывай","📵 Отложи телефон — {ex} сам себя не сделает"];
+const PR={tok:null,mode:null};
+function pushOn(){try{return localStorage.getItem("tt_push")!=="0"}catch(e){return true}}
+function pushBase(){return String(window.AI_URL||"").replace(/\/?$/,"/")}
+function pushMsg(arr,label){const ex=String(label||"следующий подход").replace(/^\S+ · /,"");let i=Math.floor(Math.random()*arr.length);try{const k="tt_push_last"+arr.length;const l=Number(localStorage.getItem(k));if(i===l)i=(i+1)%arr.length;localStorage.setItem(k,String(i))}catch(e){}return arr[i].replace("{ex}",ex)}
+function pushPost(path,data){const init=(TG&&TG.initData)||"";if(!init||!window.AI_URL)return Promise.reject(new Error("no_tg"));return fetch(pushBase()+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({initData:init},data))}).then(r=>r.json())}
+function restPush(sec,label){if(PR.unsupported||!pushOn()||!TG||!TG.initData||!window.AI_URL)return;const tok=Math.random().toString(36).slice(2,10);PR.tok=tok;PR.mode=null;PR.text=pushMsg(PUSH_REST,label);
+  pushPost("rest",{seconds:sec,text:PR.text,idleText:pushMsg(PUSH_IDLE,label),token:tok}).then(j=>{if(!j||!j.mode){PR.unsupported=true;PR.tok=null;PR.mode=null;return}if(PR.tok===tok)PR.mode=j.mode==="queue"?"queue":"client"}).catch(()=>{if(PR.tok===tok){PR.tok=null;PR.mode=null}})}
+function cancelPush(){const m=PR.mode;PR.tok=null;PR.mode=null;if(m==="queue")pushPost("rest-cancel",{}).catch(()=>{})}
+function pushAtEnd(){if(PR.mode!=="client"||!PR.tok)return;let del=null;try{del=localStorage.getItem("tt_push_msg")}catch(e){}PR.tok=null;
+  pushPost("notify",{text:PR.text,deleteId:del}).then(j=>{try{if(j&&j.messageId)localStorage.setItem("tt_push_msg",String(j.messageId))}catch(e){}}).catch(()=>{})}
+function startTimer(sec,label){if(!sec)return;T={end:Date.now()+sec*1000,dur:sec*1000,label,buzz:false};restPush(sec,label);clearInterval(tInt);tInt=setInterval(tick,250);tick()}
+function stopTimer(keepPush){T=null;clearInterval(tInt);$("#timer").hidden=true;document.body.classList.remove("timer-on");if(!keepPush)cancelPush()}
 function tick(){
   const el=$("#timer");if(!T){el.hidden=true;document.body.classList.remove("timer-on");return}
   const left=Math.ceil((T.end-Date.now())/1000);el.hidden=false;document.body.classList.add("timer-on");el.classList.toggle("over",left<=0);$("#tp").style.width=Math.min(100,Math.max(0,100-(T.end-Date.now())/T.dur*100))+"%";$("#tl1").textContent=left>0?"Отдых":"Пора";
   $("#tt").textContent=left>0?mmss(left):"Пора";
   $("#tl").textContent=(left>0?"Потом ":"")+T.label;
-  if(left<=0&&!T.buzz){T.buzz=true;try{TG&&TG.HapticFeedback&&TG.HapticFeedback.notificationOccurred("success")}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-  if(left<-90)stopTimer();
+  if(left<=0&&!T.buzz){T.buzz=true;pushAtEnd();try{TG&&TG.HapticFeedback&&TG.HapticFeedback.notificationOccurred("success")}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+  if(left<-90)stopTimer(true);
 }
 
 /* ---------- events ---------- */
@@ -948,8 +962,9 @@ document.addEventListener("click",async e=>{
   if(a==="chat-clear"){S.confirm="chat";render();return}
   if(a==="chat-clear-yes"){S.confirm=null;S.chat=[];saveChat();render();return}
   if(a==="idea-add"){const x=(IDEAS[+b.dataset.s]||[])[+b.dataset.i];if(!x)return;try{await foodAdd([{name:x[0],kcal:x[1],protein:x[2],fat:x[3],carbs:x[4]}]);setToast("Записано: "+x[0],"ok");try{TG&&TG.HapticFeedback&&TG.HapticFeedback.notificationOccurred("success")}catch(e){}}catch(e){setToast("Не удалось сохранить: проверь интернет","err")}render();return}
-  if(a==="t-add"){if(T){T.end=Math.max(T.end,Date.now())+30000;T.dur+=30000;T.buzz=false;tick()}return}
+  if(a==="t-add"){if(T){T.end=Math.max(T.end,Date.now())+30000;T.dur+=30000;T.buzz=false;restPush(Math.ceil((T.end-Date.now())/1000),T.label);tick()}return}
   if(a==="t-stop"){stopTimer();return}
+  if(a==="push-toggle"){try{localStorage.setItem("tt_push",pushOn()?"0":"1")}catch(e){}if(!pushOn())cancelPush();setToast(pushOn()?"Пуши после отдыха включены 🔔":"Пуши после отдыха выключены","ok");render();return}
   if(a==="cancel"){S.confirm=null;render();return}
   if(a==="day"){S.override=b.dataset.id;S.confirm=null;render();window.scrollTo(0,0);return}
   if(a==="sel"){S.sel=b.dataset.d;S.override=null;S.confirm=null;render();return}
