@@ -12,7 +12,7 @@ window.addEventListener("error",function(e){__showErr((e.message||"error")+" @"+
 window.addEventListener("unhandledrejection",function(e){__showErr("promise: "+(e.reason&&(e.reason.message||e.reason)))});
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="program.js?v=ce199d16"></script>
+<script src="program.js?v=0e31343a"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -333,6 +333,11 @@ ul.rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;f
 .method-list{display:flex;flex-direction:column;gap:10px;font-size:14px}
 .method-list b{font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);display:block}
 .ex-name{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.rot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rt{background:none;border:0;border-left:1px solid var(--line);color:var(--muted);padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:inherit;min-width:0}
+.rt:first-child{border-left:0}
+.rt b{font:600 22px/1 var(--display);color:var(--ink)} .rt span{font:500 10px var(--mono);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rt.on{background:var(--accent);color:var(--on)} .rt.on b{color:var(--on)}
 @media (max-width:370px){h1{font-size:28px}.ro-v b{font-size:50px}.big-ro .v b{font-size:54px}.h-today .ttl{font-size:38px}.ring{transform:scale(.9);margin:-7px}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 
@@ -403,10 +408,11 @@ function kg(n){return String(r1(n)).replace(".",",")}
 function days(){return S.program&&Array.isArray(S.program.days)?S.program.days:[]}
 function getDay(id){return days().find(d=>d.id===id)}
 function exById(id){for(const d of days())for(const e of d.exercises||[])if(e.id===id)return e;return null}
-function suggestDay(){const ds=days();if(!ds.length)return null;const last=S.workouts[0];if(!last)return ds[0].id;const i=ds.findIndex(x=>x.id===last.dayId);return ds[(i+1)%ds.length].id}
+function suggestDay(){if(rotation())return nextDay();const ds=days();if(!ds.length)return null;const last=S.workouts[0];if(!last)return ds[0].id;const i=ds.findIndex(x=>x.id===last.dayId);return ds[(i+1)%ds.length].id}
 function lastSets(exId){for(const w of S.workouts){const e=(w.exercises||[]).find(x=>x.id===exId);if(e&&e.sets&&e.sets.length)return{date:w.date,sets:e.sets}}return null}
 function advice(ex,last){
   if(!last)return{k:"new",t:"Первый раз: вес с запасом 2–3 повтора"};
+  if(ex.step&&last.sets.every(x=>!(num(x.w)>0)))return{k:"new",t:"Прошлый вес не записан — впиши рабочий"};
   const top=last.sets.length>=setsFor(ex)&&last.sets.slice(0,setsFor(ex)).every(s=>num(s.r)>=ex.repMax);
   if(top)return{k:"up",t:ex.step?"Добавь +"+kg(ex.step)+" кг":"Добавь повторы или замедли темп"};
   return{k:"hold",t:"Тот же вес, добирай повторы"};
@@ -446,9 +452,12 @@ function waiting(what){
 const WD=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function weekDates(){const t=dt(today()),m=new Date(t);m.setDate(t.getDate()-(t.getDay()+6)%7);return Array.from({length:7},(_,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);return iso(d)})}
-function planFor(d){const w=S.program&&S.program.week;if(!w)return null;const id=w[String((dt(d).getDay()+6)%7+1)];return id&&getDay(id)?id:null}
+function rotation(){return !!(S.program&&S.program.rotation)}
+function nextDay(){const ds=days();if(!ds.length)return null;const last=S.workouts.find(w=>getDay(w.dayId));if(!last)return ds[0].id;const i=ds.findIndex(x=>x.id===last.dayId);return ds[(i+1)%ds.length].id}
+function streak(){let n=0;const d=dt(today());for(let i=1;i<=3;i++){const x=new Date(d);x.setDate(d.getDate()-i);if(doneOn(iso(x)).length)n++;else break}return n}
+function planFor(d){if(rotation()){const td=today();if(d<td)return null;if(d===td&&doneOn(td).length)return null;return d===td?nextDay():null}const w=S.program&&S.program.week;if(!w)return null;const id=w[String((dt(d).getDay()+6)%7+1)];return id&&getDay(id)?id:null}
 function doneOn(d){return S.workouts.filter(w=>w.date===d)}
-const EN={bench:"barbell bench press",row:"barbell bent over row",ohp_db:"seated dumbbell shoulder press",pulldown:"lat pulldown",shrug_bb:"barbell shrug",curl_bb:"barbell curl",skull:"ez bar skull crusher",legpress:"leg press",rdl_db:"dumbbell romanian deadlift",legcurl:"lying leg curl",calf:"standing calf raise",pallof:"pallof press",incline_db:"incline dumbbell press",ohp:"standing barbell overhead press",cable_row:"seated cable row",lateral:"dumbbell lateral raise",facepull:"cable face pull",incline_curl:"incline dumbbell curl",hammer:"dumbbell hammer curl",pushdown:"rope triceps pushdown",hack:"hack squat machine",bss:"dumbbell bulgarian split squat",hyperext:"back extension 45 degree",legext:"leg extension machine",shrug_db:"dumbbell shrug",hlr:"hanging leg raise"};
+const EN={bench:"barbell bench press",row:"barbell bent over row",ohp_db:"seated dumbbell shoulder press",pulldown:"lat pulldown",shrug_bb:"barbell shrug",curl_bb:"barbell curl",skull:"ez bar skull crusher",legpress:"leg press",rdl_db:"dumbbell romanian deadlift",legcurl:"lying leg curl",calf:"standing calf raise",pallof:"pallof press",incline_db:"incline dumbbell press",ohp:"standing barbell overhead press",cable_row:"seated cable row",lateral:"dumbbell lateral raise",facepull:"cable face pull",incline_curl:"incline dumbbell curl",hammer:"dumbbell hammer curl",pushdown:"rope triceps pushdown",hack:"hack squat machine",bss:"dumbbell bulgarian split squat",hyperext:"back extension 45 degree",legext:"leg extension machine",shrug_db:"dumbbell shrug",hlr:"hanging leg raise",machine_press:"machine chest press",smith_incline:"smith machine incline bench press",cable_fly:"low to high cable fly",cable_crunch:"kneeling cable crunch",plank:"forearm plank"};
 const IC_IMG='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h14v10H1zM2.5 4.5v7h11v-7zM4 10l2.5-3 2 2.2L10 7.5l2 2.5z"/></svg>',IC_VID='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11L13 8z"/></svg>';
 function how(ex){const id=ex.id||"",q=ex.q||EN[id];const qi=q?q+" exercise form":ex.name+" техника выполнения",qv=q?q+" how to proper form":ex.name+" техника";
   return'<div class="how"><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(qi)+'" target="_blank" rel="noopener">'+IC_IMG+'Картинки</a><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(qv)+'" target="_blank" rel="noopener">'+IC_VID+'Видео</a></div>'}
@@ -496,17 +505,17 @@ function nowInfo(){const d=new Date(),H=d.getHours();const slot=H<11?0:H<16?1:H<
 function liveDot(){return'<span class="ld" aria-hidden="true"></span>'}
 function pulse(x,y,r){r=r||5;x=x.toFixed(1);y=y.toFixed(1);return'<circle class="pg" cx="'+x+'" cy="'+y+'" r="'+(r*1.8)+'"/><circle class="pr" cx="'+x+'" cy="'+y+'" r="'+r+'"/><circle class="pr late" cx="'+x+'" cy="'+y+'" r="'+r+'"/><circle class="pc" cx="'+x+'" cy="'+y+'" r="'+r+'"/>'}
 function scrHead(title,kicker,right,back){return'<header class="sh">'+(back?'<button type="button" class="back" data-act="back" aria-label="Назад">'+IC_BACK+'</button>':"")+'<div class="sh-t">'+(kicker?'<span class="k">'+kicker+'</span>':"")+'<h1>'+title+'</h1></div>'+(right||"")+'</header>'}
-function fbLabel(id){const i=days().findIndex(x=>x.id===id);return i>=0?"FB "+(i+1):"—"}
+function fbLabel(id){const g=getDay(id);if(g)return g.tile||g.id;const i=days().findIndex(x=>x.id===id);return i>=0?"FB "+(i+1):"✓"}
 function weekStrip(act){
   const wk=weekDates(),td=today();let h='<section class="wstrip" aria-label="Расписание недели">';
   wk.forEach((d,i)=>{
     const p=planFor(d),g=p&&getDay(p),dn=doneOn(d);
     const st=dn.length?"done":d===td?"today":(p&&d<td&&d>=((S.program&&S.program.start)||""))?"miss":p?"plan":"off";
-    const t=dn.length?fbLabel(dn[0].dayId):g?fbLabel(p):"—";
+    const t=dn.length?fbLabel(dn[0].dayId):g?fbLabel(p):(rotation()&&d>td?"·":"—");
     const sel=act==="sel"&&d===S.sel;
     h+='<button type="button" class="ws '+st+(sel?" sel":"")+'" data-act="'+act+'" data-d="'+d+'"'+(act==="sel"?' aria-pressed="'+sel+'"':"")+' aria-label="'+WD[i]+' '+dt(d).getDate()+': '+(dn.length?"выполнено":g?esc(g.name):"отдых")+'"><span class="ws-n">'+WD[i]+'</span><i></i><span class="ws-t">'+t+'</span></button>'});
   return h+'</section>'}
-const BUILD="v5 · 16.12";
+const BUILD="v6 · 25.12";
 function statusFoot(){const m={loading:["","Загрузка"],ok:["ok",store.cloud?"Облако Telegram":"Только этот браузер"],slow:["bad","Нет связи с хранилищем"],err:["bad","Ошибка синхронизации"],off:["bad","Хранилище недоступно"]}[S.conn]||["",""];return'<p class="foot"><i class="'+m[0]+'"></i>'+esc(m[1])+' · '+BUILD+(TG?' · TG '+esc(TG.version||"")+' '+esc(TG.platform||""):"")+'</p>'}
 function accentOf(day){return String((day&&day.short)||"").replace(/^акцент\s*/i,"")}
 
@@ -516,7 +525,7 @@ function vHome(){
   const wd=d.toLocaleDateString("ru-RU",{weekday:"long"});
   const dm=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
   const wk=weekDates(),planned=wk.filter(x=>planFor(x)),pi=planned.indexOf(td);
-  const meta=[dm];if(curWeek()>0)meta.push("неделя "+curWeek());meta.push(pi>=0?"день "+(pi+1)+" из "+planned.length:"отдых");
+  const meta=[dm];if(curWeek()>0)meta.push("неделя "+curWeek());if(rotation()){const dw=wk.filter(x=>doneOn(x).length).length,pw=S.program.perWeek||4;meta.push(doneOn(td).length?"тренировка "+dw+" из "+pw:dw>=pw?"неделя закрыта":"тренировка "+(dw+1)+" из "+pw)}else meta.push(pi>=0?"день "+(pi+1)+" из "+planned.length:"отдых");
   const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;const ini=u?((u.first_name||"")[0]||"")+((u.last_name||"")[0]||""):"";
   let h='<header class="h-top"><div class="sh-t"><span class="h-meta">'+esc(meta.join(" · "))+'</span><h1>'+esc(wd)+'</h1></div><button type="button" class="ava" data-act="go" data-v="body" aria-label="Тело и замеры">'+esc((ini||"Я").toUpperCase())+'</button></header>';
   // nutrition rings
@@ -532,7 +541,7 @@ function vHome(){
   if(!S.got.workouts){h+='<div class="h-today"><div class="r1"><span>Сегодня</span></div><div class="ttl">…</div></div>'}
   else if(dn.length){const w=dn[0];h+='<div class="h-today"><div class="r1"><span>Сегодня · сделано</span><span>'+kg(num(w.volume)/1000)+' т'+(w.durationMin?" · "+num(w.durationMin)+" мин":"")+'</span></div><div class="r2"><div class="ttl">Full body ✓</div><button type="button" data-act="go" data-v="today">Итоги</button></div></div>'}
   else if(plan){const g=getDay(plan),dr=S.drafts[plan],going=dr&&!pristine(dr);
-    h+='<div class="h-today"><div class="r1"><span>'+fbLabel(plan)+' · акцент '+esc(accentOf(g))+'</span><span>~'+estMin(g)+' мин</span></div><div class="r2"><div class="ttl">Full body</div><button type="button" data-act="start" data-id="'+esc(plan)+'">'+(going?"Продолжить":"Начать")+'</button></div></div>'}
+    h+='<div class="h-today"><div class="r1"><span>'+(rotation()?'Следующая · ':'')+esc(fbLabel(plan))+' · '+esc(accentOf(g))+'</span><span>~'+estMin(g)+' мин</span></div><div class="r2"><div class="ttl">Full body '+esc(fbLabel(plan))+'</div><button type="button" data-act="start" data-id="'+esc(plan)+'">'+(going?"Продолжить":"Начать")+'</button></div>'+(rotation()&&streak()>=2&&!going?'<p>Два дня подряд уже были — сегодня лучше отдых и шаги. Но если чувствуешь себя свежим, можно.</p>':'')+'</div>'}
   else{const nx=wk.concat(wk.map(x=>{const y=dt(x);y.setDate(y.getDate()+7);return iso(y)})).find(x=>x>td&&planFor(x));
     h+='<div class="h-today"><div class="r1"><span>Сегодня · отдых</span></div><div class="r2"><div class="ttl">Rest day</div><button type="button" data-act="go" data-v="today">Зал</button></div><p>Шаги 8–10 тысяч, белок '+TGT.p+' г, сон 7+ часов.'+(nx?' Дальше: '+esc(fbLabel(planFor(nx)))+', '+esc(fmtDate(nx))+'.':"")+'</p></div>'}
   h+=weekStrip("sel-go");
@@ -575,12 +584,19 @@ function vToday(){
     return h;
   }
   const id=S.override||plan;
+  if(!id&&rotation()){
+    S.dayId=null;const nd=nextDay(),ng=getDay(nd);
+    h+=scrHead("Зал",esc(when),planLink)+weekStrip("sel");
+    if(sel<td)h+='<section class="rest"><span class="k">Этот день</span><p class="big">Без зала</p><p>Тренировки в этот день не записано. Круг не сдвигается: следующая тренировка просто следующая буква.</p></section>';
+    else h+='<section class="rest"><span class="k">Следующая тренировка</span><p class="big">Full body '+esc(fbLabel(nd))+'</p><p>'+esc((ng&&ng.focus)||"")+'. Дни любые, только не больше двух подряд.</p><button type="button" class="primary" data-act="sel" data-d="'+td+'">Открыть на сегодня</button></section>';
+    return h;
+  }
   if(!id){
     S.dayId=null;
     const nx=wk.concat(wk.map(d=>{const x=dt(d);x.setDate(x.getDate()+7);return iso(x)})).find(d=>d>sel&&planFor(d));
     h+=scrHead("Зал",esc(when),planLink)+weekStrip("sel");
     h+='<section class="rest"><span class="k">День отдыха</span><p class="big">Rest day</p><p>Мышцы растут, пока ты восстанавливаешься. Сегодня 8–10 тысяч шагов, белок '+TGT.p+' г, сон 7+ часов.</p>'+(nx?'<p class="k">Дальше: <b>'+esc(fbLabel(planFor(nx)))+' · '+esc(accentOf(getDay(planFor(nx))))+'</b> · '+esc(fmtDate(nx))+'</p>':"")+'</section>';
-    h+='<p class="sec-title">Всё равно потренироваться</p><div class="pick">'+days().map((x,i)=>'<button type="button" class="pk" data-act="day" data-id="'+esc(x.id)+'"><b>FB '+(i+1)+'</b><span>'+esc(x.short||x.name)+'</span></button>').join("")+'</div>';
+    h+='<p class="sec-title">Всё равно потренироваться</p><div class="pick">'+days().map((x,i)=>'<button type="button" class="pk" data-act="day" data-id="'+esc(x.id)+'"><b>'+esc(x.tile||x.id)+'</b><span>'+esc(x.short||x.name)+'</span></button>').join("")+'</div>';
     return h;
   }
   S.dayId=id;
@@ -589,11 +605,12 @@ function vToday(){
   for(const ex of day.exercises){const a=d.sets[ex.id];total+=a.length;done+=a.filter(s=>s.done).length}
   const el=d.startedAt?Math.max(0,Math.floor((Date.now()-d.startedAt)/60000)):null;
   const kick=(el!=null?liveDot():"")+'<span>'+(el!=null?'<b>'+el+' мин</b> · ':"")+done+' / '+total+' подходов · акцент '+esc(accentOf(day))+'</span>';
-  h+=scrHead("Full body "+esc(fbLabel(id).replace("FB ","")),kick,done&&!S.saving?'<button type="button" class="btn-o" data-act="finish">ГОТОВО</button>':planLink);
+  h+=scrHead("Full body "+esc(fbLabel(id)),kick,done&&!S.saving?'<button type="button" class="btn-o" data-act="finish">ГОТОВО</button>':planLink);
   const nSeg=Math.min(total,40),onSeg=total?Math.round(done/total*nSeg):0;
   h+='<div class="segs" role="img" aria-label="Сделано '+done+' подходов из '+total+'">'+Array.from({length:nSeg},(_,i)=>'<span'+(i<onSeg?' class="on"':"")+'></span>').join("")+'</div>';
   h+=weekStrip("sel");
-  h+='<p class="k">'+esc(when)+(S.override?" · вне плана":"")+' · ~'+estMin(day)+' мин</p>';
+  if(rotation()){const nd=nextDay();h+='<div class="rot" role="group" aria-label="Какую тренировку делать">'+days().map(x=>'<button type="button" class="rt'+(x.id===id?' on':'')+'" data-act="'+(x.id===nd?'unoverride':'day')+'" data-id="'+esc(x.id)+'" aria-pressed="'+(x.id===id)+'"><b>'+esc(x.tile||x.id)+'</b><span>'+(x.id===nd?'по кругу':esc(x.tag||accentOf(x)))+'</span></button>').join("")+'</div>'}
+  h+='<p class="k">'+esc(when)+(S.override?" · вне очереди":"")+' · ~'+estMin(day)+' мин</p>';
   if(sel>td)h+='<p class="note">Это план на '+esc(fmtDate(sel))+'. Если сохранишь тренировку сейчас, она запишется на сегодня.</p>';
   h+=phaseBanner();
   day.exercises.forEach((ex,n)=>{
@@ -739,7 +756,7 @@ function vStats(){
       if(!lower)h+='<p class="note">Расчётный максимум на 1 повтор по лучшему подходу. Растёт — значит ты сильнее.</p>'}
   }else h+='<p class="empty">Сохрани первую тренировку, и здесь появится график силы по каждому упражнению.</p>';
   // KPI
-  const wk=weekDates(),doneWeek=wk.filter(d=>doneOn(d).length).length,planWeek=wk.filter(d=>planFor(d)).length;
+  const wk=weekDates(),doneWeek=wk.filter(d=>doneOn(d).length).length,planWeek=rotation()?(S.program.perWeek||4):wk.filter(d=>planFor(d)).length;
   const weekVol=W.filter(w=>w.date>=thisMon).reduce((a,w)=>a+num(w.volume),0);
   const prevMon=iso_(new Date(dt(thisMon).getTime()-7*D)),prevVol=W.filter(w=>w.date>=prevMon&&w.date<thisMon).reduce((a,w)=>a+num(w.volume),0);
   const vd=prevVol?Math.round((weekVol-prevVol)/prevVol*100):null;
@@ -758,7 +775,7 @@ function vStats(){
   const st=(S.program&&S.program.start)||td,stMon=mondayOf(st);const weeks=[];for(let i=7;i>=0;i--){const d=dt(thisMon);d.setDate(d.getDate()-7*i);const m=iso_(d);if(m>=stMon||W.some(w=>mondayOf(w.date)===m))weeks.push(m)}if(!weeks.length)weeks.push(thisMon);
   const byW={};for(const w of W){const m=mondayOf(w.date);(byW[m]=byW[m]||[]).push(w)}
   const lab=m=>{const d=dt(m);return d.getDate()+"."+String(d.getMonth()+1).padStart(2,"0")};
-  const goalPerWeek=S.program&&S.program.week?Object.keys(S.program.week).length:0;
+  const goalPerWeek=S.program?(S.program.perWeek||(S.program.week?Object.keys(S.program.week).length:0)):0;
   h+='<p class="sec-title">Тренировки по неделям</p><div class="card">'+bars(weeks.map(m=>({l:lab(m),v:(byW[m]||[]).length})),{goal:goalPerWeek,label:"Тренировок по неделям"})+'</div>';
   h+='<p class="sec-title">Тоннаж по неделям, т</p><div class="card">'+bars(weeks.map(m=>({l:lab(m),v:r1((byW[m]||[]).reduce((a,w)=>a+num(w.volume),0)/1000)})),{fmt:v=>kg(v),label:"Тоннаж по неделям"})+'</div>';
   if(ids.length){h+='<p class="sec-title"><span>Рекорды</span><span>лучший · с начала</span></p><div class="card"><table>';
@@ -785,7 +802,7 @@ function vHistory(inner){
 }
 
 /* ---------- nutrition ---------- */
-const TGT={kcal:2300,p:140,f:65,c:275};
+const TGT={kcal:2300,p:150,f:65,c:275};
 S.food={};S.chat=[];S.aiBusy=false;S.pendingImg=null;S.aiDraft="";
 try{S.chat=JSON.parse(localStorage.getItem("trainer-chat-v1")||"[]")||[]}catch(e){S.chat=[]}
 function saveChat(){try{localStorage.setItem("trainer-chat-v1",JSON.stringify(S.chat.slice(-30).map(m=>Object.assign({},m,{img:undefined}))))}catch(e){}}
@@ -816,7 +833,7 @@ async function aiSend(q){
 function scrollChat(){setTimeout(()=>{const el=document.getElementById("chat-end");if(el)el.scrollIntoView({block:"end",behavior:"smooth"})},50)}
 function loadImage(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1024/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);const url=c.toDataURL("image/jpeg",.82);res({preview:url,data:url.split(",")[1],mime:"image/jpeg"})};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 const IC_CAM='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l1.5 2H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5L9 4zm3 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6z"/></svg>',IC_SEND='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5l2.6 7.1L14 12l-8.4 1.4z"/></svg>';
-const MUS={bench:"Грудь",incline_db:"Грудь",db_bench:"Грудь",dips:"Грудь",pulldown:"Спина",row:"Спина",cable_row:"Спина",db_row:"Спина",pullup:"Спина",lateral:"Плечи",ohp:"Плечи",ohp_db:"Плечи",facepull:"Плечи",shrug_bb:"Трапеции",shrug_db:"Трапеции",curl_bb:"Бицепс",incline_curl:"Бицепс",hammer:"Бицепс",oh_tri:"Трицепс",skull:"Трицепс",pushdown:"Трицепс",legpress:"Квадрицепс",hack:"Квадрицепс",bss:"Квадрицепс",legext:"Квадрицепс",rdl_db:"Бицепс бедра",seated_curl:"Бицепс бедра",legcurl:"Бицепс бедра",hyperext:"Бицепс бедра",calf:"Икры",pallof:"Пресс",hlr:"Пресс"};
+const MUS={bench:"Грудь",incline_db:"Грудь",db_bench:"Грудь",dips:"Грудь",pulldown:"Спина",row:"Спина",cable_row:"Спина",db_row:"Спина",pullup:"Спина",lateral:"Плечи",ohp:"Плечи",ohp_db:"Плечи",facepull:"Плечи",shrug_bb:"Трапеции",shrug_db:"Трапеции",curl_bb:"Бицепс",incline_curl:"Бицепс",hammer:"Бицепс",oh_tri:"Трицепс",skull:"Трицепс",pushdown:"Трицепс",legpress:"Квадрицепс",hack:"Квадрицепс",bss:"Квадрицепс",legext:"Квадрицепс",rdl_db:"Бицепс бедра",seated_curl:"Бицепс бедра",legcurl:"Бицепс бедра",hyperext:"Бицепс бедра",calf:"Икры",pallof:"Пресс",hlr:"Пресс",machine_press:"Грудь",smith_incline:"Грудь",cable_fly:"Грудь",cable_crunch:"Пресс",plank:"Пресс"};
 const MORDER=["Грудь","Спина","Плечи","Трапеции","Бицепс","Трицепс","Квадрицепс","Бицепс бедра","Икры","Пресс"];
 function mondayOf(iso){const d=dt(iso);d.setDate(d.getDate()-(d.getDay()+6)%7);return iso_(d)}
 function iso_(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -856,7 +873,8 @@ function vProgram(){
   const P=S.program;
   if(!P)return waiting("программу");
   let h=scrHead("План",esc(P.title||"Программа"),"",true)+(P.schedule?'<p class="sub">'+esc(P.schedule)+'</p>':"");
-  if(P.week){h+='<p class="sec-title">Расписание</p><div class="card"><table>';for(let i=1;i<=7;i++){const g=getDay(P.week[String(i)]);h+='<tr><td class="wk">'+WD[i-1]+'</td><td>'+(g?'<b>'+esc(g.name)+'</b><small>'+esc(g.focus||"")+'</small>':'<span class="note">Отдых · шаги</span>')+'</td><td class="r">'+(g?"~"+estMin(g)+" мин":"")+'</td></tr>'}h+='</table></div>'}
+  if(P.rotation){const nd=nextDay();h+='<p class="sec-title">Круг</p><div class="card"><table>'+days().map(g=>'<tr><td class="wk"'+(g.id===nd?' style="color:var(--accent)"':'')+'>'+esc(g.tile||g.id)+'</td><td><b>'+esc(g.name)+(g.id===nd?' · следующая':'')+'</b><small>'+esc(g.focus||"")+'</small></td><td class="r">~'+estMin(g)+' мин</td></tr>').join("")+'</table></div>'}
+  if(P.week&&!P.rotation){h+='<p class="sec-title">Расписание</p><div class="card"><table>';for(let i=1;i<=7;i++){const g=getDay(P.week[String(i)]);h+='<tr><td class="wk">'+WD[i-1]+'</td><td>'+(g?'<b>'+esc(g.name)+'</b><small>'+esc(g.focus||"")+'</small>':'<span class="note">Отдых · шаги</span>')+'</td><td class="r">'+(g?"~"+estMin(g)+" мин":"")+'</td></tr>'}h+='</table></div>'}
   h+=phaseBanner();
   if(Array.isArray(P.phases)&&P.phases.length){const cw=curWeek();h+='<p class="sec-title">Блоки</p><div class="card"><table>'+P.phases.map(f=>{const on=cw>=f.from&&cw<=f.to;return'<tr><td class="wk" style="width:64px'+(on?';color:var(--accent)':'')+'">'+(f.from===f.to?f.from:f.from+'–'+f.to)+'</td><td><b>'+esc(f.title)+(on?' · сейчас':'')+'</b><small>'+esc(f.text)+'</small></td></tr>'}).join("")+'</table></div>'}
   if(Array.isArray(P.rules)&&P.rules.length)h+='<p class="sec-title">Как прогрессировать</p><div class="card"><ul class="rules">'+P.rules.map(r=>'<li>'+esc(r)+'</li>').join("")+'</ul></div>';
@@ -951,7 +969,8 @@ document.addEventListener("click",async e=>{
     else{
       const i=+b.dataset.i,s=arr[i];
       if(!s.done){
-        if(!(num(s.r)>0)){const inp=document.getElementById("r-"+ex.id+"-"+i);inp.classList.remove("flash");void inp.offsetWidth;inp.classList.add("flash");inp.focus();return}
+        if(!(num(s.r)>0)){const last=lastSets(ex.id),pv=last?last.sets[Math.min(i,last.sets.length-1)]:null;s.r=String(pv&&num(pv.r)>0?Math.round(num(pv.r)):ex.repMin)}
+        if(s.w===""&&i>0&&arr[i-1].w!=="")s.w=arr[i-1].w;
         s.done=true;if(!d.startedAt)d.startedAt=Date.now();try{TG&&TG.HapticFeedback&&TG.HapticFeedback.impactOccurred("medium")}catch(e){}
         const pt=partner(day,ex),grp=pt?[ex,pt]:[ex];
         const grpDone=grp.every(e=>d.sets[e.id].every(x=>x.done));
@@ -999,6 +1018,27 @@ async function finish(){
 window.addEventListener("hashchange",route);
 
 /* ---------- data ---------- */
+async function importHistory(keys){
+  const H=window.HISTORY;if(!H||!H.key||keys.includes(H.key))return;
+  try{
+    let n=0;
+    for(const w of H.workouts||[]){
+      if(S.workouts.some(x=>x.date===w.date))continue;
+      const id=w.date+"-chat",vol=w.exercises.reduce((a,e)=>a+e.sets.reduce((b,x)=>b+num(x[0])*num(x[1]),0),0);
+      const doc={date:w.date,ts:w.ts,dayId:w.dayId,dayName:w.dayName,exercises:w.exercises.map(e=>({id:e.id,name:e.name,sets:e.sets.map(x=>[x[0],x[1]])})),note:[w.note,H.note].filter(Boolean).join(" "),volume:Math.round(vol),durationMin:null};
+      let str=JSON.stringify(doc);if(str.length>4000){doc.exercises.forEach(e=>delete e.name);str=JSON.stringify(doc)}
+      await store.set("w_"+id,str);
+      S.workouts.push(Object.assign({id},doc,{exercises:w.exercises.map(e=>({id:e.id,name:e.name||((exById(e.id)||{}).name)||e.id,sets:e.sets.map(x=>({w:x[0],r:x[1]}))}))}));n++}
+    S.workouts.sort((x,y)=>y.ts-x.ts);
+    for(const b of H.body||[]){if(S.body.some(x=>x.date===b.date))continue;const doc={date:b.date,ts:dt(b.date).getTime(),weight:b.weight||null,waist:b.waist||null};await store.set("b_"+b.date,JSON.stringify(doc));S.body.push(Object.assign({id:b.date},doc));n++}
+    S.body.sort((x,y)=>x.date<y.date?1:-1);
+    const touched={};
+    for(const d of Object.keys(H.food||{})){if(dayFood(d).length)continue;const m=mondayOf(d),wk=S.food[m]||(S.food[m]={});wk[d]=H.food[d].map(e=>e.slice());touched[m]=1;n++}
+    for(const m of Object.keys(touched))await foodSave(m);
+    await store.set(H.key,"1");
+    if(n)setToast("Перенёс историю из переписки: тренировки, еду и вес с 17 декабря","ok");
+  }catch(e){setToast("Историю из переписки перенести не удалось, попробую при следующем запуске","err")}
+}
 async function init(){
   if(TG){try{TG.ready();TG.expand();try{if(TG.requestFullscreen&&TG.isVersionAtLeast&&TG.isVersionAtLeast("8.0")&&/^(ios|android)/.test(TG.platform||"")&&!TG.isFullscreen)TG.requestFullscreen()}catch(e){}if(TG.disableVerticalSwipes)TG.disableVerticalSwipes();if(TG.BackButton)TG.BackButton.onClick(goBack)}catch(e){}}
   S.program=window.PROGRAM||null;S.got.program=true;
@@ -1014,6 +1054,7 @@ async function init(){
   W.sort((x,y)=>y.ts-x.ts);B.sort((x,y)=>x.date<y.date?1:-1);
   S.workouts=W;S.body=B;
   for(const k of Object.keys(S.drafts))if(pristine(S.drafts[k])){delete S.drafts[k]}
+  await importHistory(keys);
   S.got.workouts=true;S.got.body=true;S.conn="ok";
   if(keys.length>900)setToast("Хранилище почти заполнено: удали старые записи","err");
   render();
